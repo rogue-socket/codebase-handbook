@@ -4,13 +4,13 @@ A coding-agent skill that turns a repository into a browsable implementation han
 
 ## Install
 
-Sign in to GitHub CLI with an account that can read this private repository. Codex and Claude Code use the same skill files.
+Codex and Claude Code use the same skill files.
 
 ### Codex
 
 ```sh
 mkdir -p "$HOME/.agents/skills"
-gh repo clone rogue-socket/codebase-handbook "$HOME/.agents/skills/codebase-handbook"
+git clone https://github.com/rogue-socket/codebase-handbook.git "$HOME/.agents/skills/codebase-handbook"
 ```
 
 Open a new Codex session in the repo you want to understand. Invoke the skill with:
@@ -25,7 +25,7 @@ See [Codex skill discovery](https://learn.chatgpt.com/docs/build-skills#where-co
 
 ```sh
 mkdir -p "$HOME/.claude/skills"
-gh repo clone rogue-socket/codebase-handbook "$HOME/.claude/skills/codebase-handbook"
+git clone https://github.com/rogue-socket/codebase-handbook.git "$HOME/.claude/skills/codebase-handbook"
 ```
 
 Start `claude` in the repo you want to understand. Invoke the skill with:
