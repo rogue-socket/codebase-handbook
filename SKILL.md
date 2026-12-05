@@ -9,7 +9,7 @@ Generate a handbook that people can browse on their own. Use product actions and
 
 ## Set the scope
 
-Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. Read the [data format and trace example](references/trace-example.md) from this skill's directory before recording findings.
+Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. For sibling repos, use their common parent as `--repo-root` and keep the analysis scoped to the requested repos. Prefix source paths with the repo directory (`api/routes.py`, `web/src/form.tsx`) and set `coverage.revision` to a map such as `{"web": "abc123", "api": "def456"}`. Use a root that contains the real source paths. Read the [data format and trace example](references/trace-example.md) from this skill's directory before recording findings.
 
 ## Extract in both directions
 
@@ -17,6 +17,15 @@ Use the requested repo and scope. Default to the current repo's first-party appl
 2. **Trace each product flow top down.** Start at its entry point and follow the source in execution order. At each call site, map actual argument expressions into parameters and follow returned values and errors. Follow branches that change what runs, what gets stored, or what the caller receives. A queued job, callback, or later read can continue a flow across a request boundary. Verify the connection using the job type, event name, persisted key, or other binding in the code.
 3. **Trace elements bottom up.** Find definitions and uses of domain objects, APIs, tables, integrations, and functions. Follow imports, aliases, receiver types, and registration when resolving a use. For domain objects, link the representations used at the UI, API, storage, and provider boundaries wherever the code connects them. Check references beyond the flows already traced, including other writers of the same field. Keep distinct call sites when they bind different values or run under different conditions.
 4. **Connect the findings.** Use the same source-backed step in both directions. A flow step links to the elements it uses, and each element links back to that step with the nature of the use, such as read, update, or send. Record contracts for in-scope functions and methods. Group short contracts by module and give frequently used or complex elements their own pages where it helps navigation.
+
+## Split large scopes
+
+For a large scope, divide the tracing into flow groups or implementation areas. Each part records work in `codebase-handbook/fragments/<area>.json`. The merge pass assembles `.handbook.json` for the renderer.
+
+- **Give shared elements stable IDs.** Agree on IDs for shared elements before tracing. Use the owner and the element's identity, such as `table-<database>-<schema>-<name>` or `api-<service>-<method>-<path-slug>`. For code symbols, use the declaring repo, module, and symbol. Reuse an ID across parts when the code points to the same entity. Keep same-named entities separate when they have different owners.
+- **Merge findings against source.** Combine evidence and related details for each verified shared element. Reconcile disagreements against the source and update every `uses.element` link to the chosen ID. A shared source line is a clue to check, since two elements can legitimately cite the same line.
+- **Reassemble product flows.** Use the same flow ID in fragments of one product action. At a part boundary, capture the call site and argument bindings. Merge the ordered steps under one flow ID and connect them with `next`. Use `continues` for a verified handoff into a distinct flow, such as a callback shared by several generation methods. Record unfinished handoffs in `coverage.pending` and add their links after tracing the target.
+- **Render merged checkpoints.** The agent merging the fragments renders after each coherent batch and checks the backlinks and flow transitions.
 
 ## Explain what happens at each step
 
@@ -29,7 +38,7 @@ Include details that apply to the step. Put fine detail in the linked element or
 
 ## Generate the HTML handbook
 
-Record findings in `codebase-handbook/.handbook.json`. Add every in-scope flow and its ordered steps. For each step, record the verified transitions, evidence, and uses of implementation elements. Keep flow summaries short and use step details for the implementation. The renderer derives element backlinks from each step's `uses`. Put contracts and recurring detail on element pages. For a use outside a traced flow, record it on the element with a source location.
+Record findings in `codebase-handbook/.handbook.json`. Add every in-scope flow and its ordered steps. For each step, record the verified transitions, evidence, and uses of implementation elements. Keep flow summaries short and use step details for the implementation. Give flows and elements a `group` (for example a user-facing area or layer) so the sidebar has sections, and write the flows a reader enters through, such as a page route or a public API, before the internal or background ones. Keep a step's details to roughly a screen of text and move anything shared by several steps to the element. The renderer derives element backlinks from each step's `uses`. Put contracts and recurring detail on element pages. For a use outside a traced flow, record it on the element with a source location.
 
 Keep the revision, reviewed areas, pending work, and unresolved paths in `coverage`. On a long scan, save the data and render after each coherent batch so the handbook can be opened or resumed as work progresses. When starting on a new revision, recheck findings against the changed source before reusing them.
 
@@ -39,8 +48,10 @@ Run the bundled renderer with Python 3.9 or later. Resolve the script path from 
 python3 '<skill-directory>/scripts/render_handbook.py' codebase-handbook/.handbook.json --repo-root .
 ```
 
-The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values. Mark inferred behavior and unresolved wiring beside the affected step. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the source or supplied evidence supports.
+The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values.
+
+Use `confidence` when the label applies to the entry's substantive claims. Use `verified` for behavior shown by the evidence, `inferred` for a conclusion drawn from it, and `unknown` for behavior that the available evidence leaves unresolved. For mixed evidence, mark uncertainty beside the affected detail. Search the relevant bindings, configuration, schema, and callers before marking a connection unresolved. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the evidence supports.
 
 ## Check before handing off
 
-Read at least one full flow through its async or storage boundary, then start from a shared element and follow its links into the flows that use it. Check each sampled path against the code, including payload bindings, row identity, ordering around writes and ACKs, and code-authored log statements. Fix broken links and any divergence between the two views. Hand the user a single link to `codebase-handbook/index.html` and briefly state its coverage.
+Sample at least one claim per flow, and every claimed bug or hazard, against the code at the cited lines. Check that the identifiers a step names appear in the lines it cites. Read at least one full flow through its async or storage boundary, then start from a shared element and follow its links into the flows that use it. Check each sampled path against the code, including payload bindings, row identity, ordering around writes and ACKs, and code-authored log statements. Fix broken links and any divergence between the two views. Hand the user a single link to `codebase-handbook/index.html` and briefly state its coverage.

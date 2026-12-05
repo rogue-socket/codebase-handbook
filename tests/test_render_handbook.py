@@ -1,0 +1,109 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+RENDERER = Path(__file__).resolve().parents[1] / "scripts" / "render_handbook.py"
+
+
+def step(step_id, **extra):
+    return {"id": step_id, "title": step_id.title(), "summary": "s", "sources": [{"path": "app.py", "line": 1}], **extra}
+
+
+def book(**overrides):
+    data = {
+        "title": "T",
+        "summary": "S",
+        "flows": [
+            {"id": "f1", "title": "Flow one", "summary": "s", "group": "Entry points", "steps": [step("a"), step("b")]},
+            {"id": "f2", "title": "Flow two", "summary": "s", "steps": [step("c")]},
+        ],
+        "elements": [{"id": "e1", "title": "E1", "summary": "s", "sources": [{"path": "app.py", "line": 1}]}],
+        "coverage": {"summary": "c"},
+    }
+    data.update(overrides)
+    return data
+
+
+class RenderHandbook(unittest.TestCase):
+    def render(self, data):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            (root / "app.py").write_text("x\ny\n")
+            (root / "book.json").write_text(json.dumps(data))
+            result = subprocess.run(
+                [sys.executable, "-I", str(RENDERER), str(root / "book.json"), "--repo-root", str(root)],
+                capture_output=True, text=True,
+            )
+            out = root / "codebase-handbook" / "index.html"
+            return result, out.read_text() if out.exists() else ""
+
+    def test_existing_format_still_renders(self):
+        data = book()
+        del data["flows"][0]["group"]
+        data["coverage"]["revision"] = "example-commit"
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("class=\"confidence", html)
+        self.assertNotIn("Continues in", html)
+        self.assertIn("<p>Source revision <code>example-commit</code></p>", html)
+
+    def test_group_becomes_sidebar_and_overview_heading(self):
+        result, html = self.render(book())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(html.count("<h3>Entry points</h3>"), 2)
+        for section in html.split('<article id="overview"', 1):
+            self.assertLess(section.index('href="#flow-f2"'), section.index("<h3>Entry points</h3>"))
+
+    def test_multiple_source_revisions(self):
+        data = book(coverage={"summary": "c", "revision": {"web": "abc123", "api": "def456"}})
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("<dt>web</dt><dd><code>abc123</code></dd>", html)
+        self.assertIn("<dt>api</dt><dd><code>def456</code></dd>", html)
+
+    def test_invalid_source_revision_map_is_rejected(self):
+        data = book(coverage={"summary": "c", "revision": {"web": ["abc123"]}})
+        result, _ = self.render(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("coverage.revision", result.stderr)
+
+    def test_confidence_badge(self):
+        data = book()
+        data["flows"][0]["steps"][0]["confidence"] = "inferred"
+        _, html = self.render(data)
+        self.assertIn('<span class="confidence inferred">inferred</span>', html)
+
+    def test_invalid_confidence_is_rejected(self):
+        data = book()
+        data["flows"][0]["steps"][0]["confidence"] = "sure"
+        result, _ = self.render(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("confidence", result.stderr)
+
+    def test_continues_links_to_step_in_other_flow(self):
+        data = book()
+        data["flows"][0]["steps"][1]["continues"] = [{"flow": "f2", "step": "c", "label": "worker webhook"}]
+        _, html = self.render(data)
+        self.assertIn('href="#flow-f2.c"', html)
+        self.assertIn("worker webhook", html)
+
+    def test_continues_to_missing_step_is_rejected(self):
+        data = book()
+        data["flows"][0]["steps"][1]["continues"] = [{"flow": "f2", "step": "nope"}]
+        result, _ = self.render(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not found", result.stderr)
+
+    def test_elements_sharing_a_source_location_warn(self):
+        data = book()
+        data["elements"].append({"id": "e2", "title": "E2", "summary": "s", "sources": [{"path": "app.py", "line": 1}]})
+        result, _ = self.render(data)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("'e1' and 'e2'", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
