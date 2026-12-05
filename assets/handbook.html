@@ -10,12 +10,19 @@
     body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
     a { color: var(--accent); text-underline-offset: .18em; }
     a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-    .shell { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); min-height: 100vh; }
-    .sidebar { background: var(--sidebar); border-right: 1px solid var(--line); padding: 32px 22px; }
-    .sidebar nav { position: sticky; top: 28px; max-height: calc(100dvh - 56px); overflow: auto; }
+    .shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { background: var(--sidebar); border-right: 1px solid var(--line); padding: 32px 18px; }
+    .sidebar nav { position: sticky; top: 28px; max-height: calc(100dvh - 56px); display: flex; flex-direction: column; }
+    .sidebar-scroll { min-height: 0; overflow: auto; }
     .brand { display: block; color: var(--ink); font: 1.4rem/1.25 Georgia, serif; margin: 0 7px 24px; overflow-wrap: anywhere; text-decoration: none; }
-    .sidebar h2 { margin: 22px 7px 5px; font-size: .78rem; font-weight: 650; color: var(--muted); }
-    .sidebar h3 { margin: 14px 7px 3px; font-size: .72rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .browse-modes { display: grid; gap: 3px; margin-bottom: 16px; }
+    .browse-modes:empty { display: none; }
+    .browse-modes button { background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted); cursor: pointer; font: inherit; font-weight: 630; padding: 7px 9px; text-align: start; }
+    .browse-modes button:hover, .browse-modes button[aria-pressed="true"] { background: var(--wash); border-color: var(--line); color: var(--accent); }
+    .nav-group summary, [data-sidebar-page] summary { color: var(--muted); cursor: pointer; font-size: .85rem; font-weight: 650; padding: 8px; }
+    .sidebar .nav-group ul { border-inline-start: 1px solid var(--line); margin-inline-start: 12px; padding-inline-start: 5px; }
+    [data-sidebar-page] { border-block: 1px solid var(--line); margin-bottom: 14px; }
+    [data-sidebar-page] ul { font-size: .85rem; max-height: min(26dvh, 170px); overflow: auto; }
     article > h3 { font-size: .84rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 26px 0 6px; }
     .confidence { display: inline-block; margin-right: 8px; padding: 0 7px; border-radius: 9px; font: 650 .72rem/1.6 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .03em; vertical-align: 2px; }
     .confidence.verified { background: var(--wash); color: var(--accent); }
@@ -25,7 +32,7 @@
     .sidebar ul a, .coverage-link { display: block; padding: 6px 8px; text-decoration: none; border-radius: 5px; overflow-wrap: anywhere; }
     .sidebar a:hover, .sidebar [aria-current] { background: var(--wash); }
     .coverage-link { margin-top: 24px; }
-    main { min-width: 0; width: min(100%, 1050px); padding: 66px clamp(28px, 6vw, 88px) 72px; }
+    main { min-width: 0; width: min(100%, 1360px); padding: 56px clamp(24px, 4vw, 64px) 72px; }
     article { overflow-wrap: anywhere; }
     h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.15; }
     h1 { font-size: clamp(2.2rem, 5vw, 3.55rem); margin: 0 0 16px; letter-spacing: -.027em; }
@@ -36,14 +43,27 @@
     .overview-list li:last-child, .uses li:last-child { border-bottom: 1px solid var(--line); }
     .overview-list a, .uses a { font-weight: 630; }
     .overview-list p, .uses span { display: block; margin: 3px 0 0; color: var(--muted); }
-    .flow-map { border-block: 1px solid var(--line); padding: 18px 4px; margin: 28px 0 34px; overflow-x: auto; }
-    .flow-map ol, .flow-map li { display: flex; align-items: flex-start; gap: 12px; }
-    .flow-map ol { width: max-content; }
-    .flow-map li > div { min-width: 130px; max-width: 195px; }
-    .map-node { display: block; padding: 8px 11px; background: var(--wash); border: 1px solid #c7d8ca; border-radius: 5px; font-weight: 620; font-size: .91rem; text-decoration: none; }
-    .map-node:hover, .map-node[aria-current] { border-color: var(--accent); }
-    .arrow { margin-top: 8px; color: var(--muted); font-size: .82rem; }
-    .branch { display: block; font-size: .83rem; margin-top: 6px; }
+    .flow-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: clamp(20px, 3vw, 42px); align-items: start; }
+    .flow-steps { grid-column: 1; grid-row: 1; min-width: 0; }
+    .flow-diagram { grid-column: 2; grid-row: 1; min-width: 0; position: sticky; top: 24px; }
+    .flow-diagram details { border: 1px solid var(--line); border-radius: 5px; background: var(--sidebar); }
+    .flow-diagram summary { cursor: pointer; font-size: .89rem; font-weight: 650; padding: 10px 13px; }
+    .flow-map { max-height: calc(100dvh - 95px); overflow: auto; padding: 7px 11px 12px; }
+    .flow-map li + li { margin-top: 5px; }
+    .map-node { display: block; padding: 7px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font-weight: 620; font-size: .89rem; text-decoration: none; }
+    .map-node:hover { border-color: var(--accent); }
+    .map-node[aria-current] { border-color: var(--accent); background: var(--accent); color: white; }
+    .map-edge { position: relative; min-height: 19px; padding: 2px 0 0 24px; color: var(--muted); font-size: .77rem; }
+    .map-edge::before { content: ""; position: absolute; inset: 0 auto 2px 11px; border-inline-start: 1px solid currentColor; }
+    .map-edge::after { content: ""; position: absolute; left: 8px; bottom: 2px; width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+    .branch { display: block; margin: 4px 0 4px 11px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); font-size: .8rem; }
+    .map-node[aria-current] ~ .branch { border-color: var(--accent); }
+    @media (max-width: 1020px) {
+      .flow-layout { display: flex; flex-direction: column; gap: 18px; }
+      .flow-diagram, .flow-steps { width: 100%; }
+      .flow-diagram { position: static; }
+      .flow-map { max-height: 250px; }
+    }
     .step { border-top: 1px solid var(--line); padding: 24px 0; scroll-margin-top: 16px; }
     .step h2 { margin-top: 0; }
     .step h3 { font-size: .84rem; margin: 20px 0 5px; }
@@ -61,7 +81,7 @@
       .sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px 20px; }
       .sidebar nav { position: static; max-height: none; }
       .brand { margin-bottom: 10px; }
-      .sidebar h2, .coverage-link { margin-top: 10px; }
+      .coverage-link { margin-top: 10px; }
       main { padding: 30px 22px 48px; }
       dl { grid-template-columns: minmax(0, 1fr); gap: 3px; }
       dd { margin-bottom: 7px; }
@@ -73,36 +93,120 @@
     <aside class="sidebar">
       <nav aria-label="Handbook">
         <a href="#overview" class="brand">$title</a>
-        $navigation
-        <a href="#coverage" class="coverage-link">Coverage</a>
+        <div class="browse-modes" role="group" aria-label="Browse handbook">$modes</div>
+        $contexts
+        <div class="sidebar-scroll">
+          $navigation
+          <a href="#coverage" class="coverage-link">Coverage</a>
+        </div>
       </nav>
     </aside>
     <main id="handbook">$pages</main>
   </div>
   <script>
     const pages = document.querySelectorAll('[data-page]');
-    const navLinks = document.querySelectorAll('.sidebar a, .map-node');
+    const navLinks = document.querySelectorAll('.sidebar a');
+    const sidebarTree = document.querySelector('.sidebar-scroll');
+    const sidebarContexts = document.querySelectorAll('[data-sidebar-page]');
+    const modes = [...document.querySelectorAll('[data-mode]')];
+    let activeSteps = [];
+    let activeDiagram = null;
+    let activeNode = null;
+    let scrollPosition = window.scrollY;
+    let scrollScheduled = false;
+
+    function showMode(mode) {
+      for (const button of modes) {
+        const active = button.dataset.mode === mode;
+        button.setAttribute('aria-pressed', String(active));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+
+    function revealInPanel(container, item) {
+      if (!item || !container?.clientHeight) return;
+      const panel = container.getBoundingClientRect();
+      const node = item.getBoundingClientRect();
+      if (node.top < panel.top) container.scrollTop += node.top - panel.top - 6;
+      else if (node.bottom > panel.bottom) container.scrollTop += node.bottom - panel.bottom + 6;
+    }
+
+    function highlightStep(step) {
+      const node = step && activeDiagram?.querySelector('.map-node[href="#' + step.id + '"]');
+      if (node === activeNode) return;
+      activeNode?.removeAttribute('aria-current');
+      activeNode = node;
+      activeNode?.setAttribute('aria-current', 'step');
+      revealInPanel(activeDiagram, activeNode);
+    }
+
+    function syncScroll() {
+      scrollScheduled = false;
+      if (!activeSteps.length || window.scrollY === scrollPosition) return;
+      scrollPosition = window.scrollY;
+      const readingLine = Math.min(180, window.innerHeight * .28);
+      let current = activeSteps[0];
+      for (const step of activeSteps) {
+        if (step.getBoundingClientRect().top > readingLine) break;
+        current = step;
+      }
+      if (scrollPosition > 0 && scrollPosition + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        current = activeSteps[activeSteps.length - 1];
+      }
+      highlightStep(current);
+    }
 
     function showLocation(moveFocus) {
       const target = document.getElementById(location.hash.slice(1));
       const selected = target?.closest('[data-page]') || document.getElementById('overview');
       for (const page of pages) page.hidden = page !== selected;
+      for (const context of sidebarContexts) context.hidden = context.dataset.sidebarPage !== selected.id;
+      const mode = selected.id.split('-')[0];
+      if (modes.some(button => button.dataset.mode === mode)) showMode(mode);
       for (const link of navLinks) {
-        const active = link.getAttribute('href') === '#' + (link.matches('.map-node') ? target?.id : selected.id);
-        if (active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
+        if (link.hash === '#' + selected.id) {
+          link.setAttribute('aria-current', 'page');
+          const group = link.closest('.nav-group');
+          if (group) group.open = true;
+          if (sidebarTree.contains(link)) revealInPanel(sidebarTree, link);
+        } else {
+          link.removeAttribute('aria-current');
+        }
       }
-      if (!moveFocus) return;
-      if (target?.classList.contains('step')) {
+      activeSteps = [...selected.querySelectorAll('.step')];
+      activeDiagram = selected.querySelector('.flow-map');
+      const step = target?.classList.contains('step') ? target : null;
+      if (moveFocus && step) {
         target.focus({ preventScroll: true });
         target.scrollIntoView();
-      } else {
+      } else if (moveFocus) {
         selected.querySelector('h1').focus({ preventScroll: true });
         if (window.matchMedia('(max-width: 700px)').matches) selected.scrollIntoView();
         else window.scrollTo(0, 0);
       }
+      scrollPosition = window.scrollY;
+      highlightStep(step || activeSteps[0]);
     }
 
+    for (const button of modes) button.addEventListener('click', () => showMode(button.dataset.mode));
+    for (const diagram of document.querySelectorAll('.flow-diagram details')) {
+      diagram.addEventListener('toggle', () => {
+        if (diagram.open && diagram.contains(activeDiagram)) revealInPanel(activeDiagram, activeNode);
+      });
+    }
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (link && link.hash === location.hash && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        showLocation(true);
+      }
+    });
+    window.addEventListener('scroll', () => {
+      if (!scrollScheduled && activeSteps.length && window.scrollY !== scrollPosition) {
+        scrollScheduled = true;
+        window.requestAnimationFrame(syncScroll);
+      }
+    }, { passive: true });
     window.addEventListener('hashchange', () => showLocation(true));
     showLocation(Boolean(location.hash));
   </script>

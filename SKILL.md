@@ -40,7 +40,9 @@ Give each substantive flow step a concrete example. Run a representative record 
 
 ## Generate the HTML handbook
 
-Record findings in `codebase-handbook/.handbook.json`. Add every in-scope flow and its ordered steps. For each step, record the verified transitions, evidence, and uses of implementation elements. Keep flow summaries short and use step details for the implementation. Give flows and elements a `group` (for example a user-facing area or layer) so the sidebar has sections, and write the flows a reader enters through, such as a page route or a public API, before the internal or background ones. Keep a step's details to roughly a screen of text and move anything shared by several steps to the element. The renderer derives element backlinks from each step's `uses`. Put contracts and recurring detail on element pages. For a use outside a traced flow, record it on the element with a source location.
+Record findings in `codebase-handbook/.handbook.json`. Add every in-scope flow and its ordered steps. Record the verified `next` transitions and `continues` handoffs so the diagram reflects the code's sequence, branches, and async paths. Keep flow summaries short and put evidence and examples at the relevant step.
+
+Give flows a `group` named for the product area or action, such as **Generate promo**. Give elements a `group` that makes them easy to find by kind, such as **Domain objects**, **Integrations**, **APIs**, or **Tables**. Put user entry flows ahead of background flows. The sidebar uses these groups as expandable branches. Link each step to the elements it uses so readers can switch views and jump back to the exact use. For a use outside a traced flow, record it on the element with a source location.
 
 Keep the revision, reviewed areas, pending work, and unresolved paths in `coverage`. On a long scan, save the data and render after each coherent batch so the handbook can be opened or resumed as work progresses. When starting on a new revision, recheck findings against the changed source before reusing them.
 
@@ -50,7 +52,7 @@ Run the bundled renderer with Python 3.9 or later. Resolve the script path from 
 python3 '<skill-directory>/scripts/render_handbook.py' codebase-handbook/.handbook.json --repo-root .
 ```
 
-The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values.
+The renderer writes `codebase-handbook/index.html` with product and element navigation on the left and a collapsible flow diagram on the right. The diagram follows the step in view and its nodes link to their steps. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values.
 
 Use `confidence` when the label applies to the entry's substantive claims. Use `verified` for behavior shown by the evidence, `inferred` for a conclusion drawn from it, and `unknown` for behavior that the available evidence leaves unresolved. For mixed evidence, mark uncertainty beside the affected detail. Search the relevant bindings, configuration, schema, and callers before marking a connection unresolved. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the evidence supports.
 

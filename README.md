@@ -38,7 +38,7 @@ Add a scope after the command to start with a particular feature, for example `/
 
 ## Read the handbook
 
-Open `codebase-handbook/index.html` in the analyzed repo. Browse by product flow or implementation element, click a flow node to jump to its step, and follow source links back into the repo. Step examples show concrete inputs, outcomes, or side effects. The skill uses Python 3.9 or later to generate the HTML. Open the resulting file directly in a browser.
+Open `codebase-handbook/index.html` in the analyzed repo. The left sidebar switches between product flows and implementation elements. The diagram beside each walkthrough follows the active step as you scroll, and you can click a node to jump to its details and examples. The skill uses Python 3.9 or later to generate the HTML, which opens directly in a browser.
 
 ## What the handbook covers
 

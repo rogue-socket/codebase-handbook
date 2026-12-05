@@ -24,10 +24,10 @@ Optional fields the renderer understands:
 
 | Field | On | Effect |
 |---|---|---|
-| `group` | flow, element | Sidebar and overview sections. Entries without a group are listed first under the section heading. |
+| `group` | flow, element | Expandable sidebar branches and overview sections. Group flows by product area and elements by kind. Ungrouped entries appear first. |
 | `confidence` | step, element, flow | Badge. One of `verified`, `inferred`, `unknown`; anything else is rejected. |
 | `examples` | step | Concrete scenarios displayed inside the step. The first is open and additional examples can be expanded. |
-| `continues` | step | `[{"flow": "<flow id>", "step": "<step id>", "label": "<optional>"}]`. A "Continues in" link to a step in a distinct flow. A target that does not exist is rejected. |
+| `continues` | step | `[{"flow": "<flow id>", "step": "<step id>", "label": "<optional>"}]`. A link to a step in a distinct flow, shown in both the walkthrough and diagram. A target that does not exist is rejected. |
 | `revision` | coverage | A revision string for one repo, or a map of repo directory names to revision strings, such as `{"web": "abc123", "api": "def456"}`. |
 
 The renderer warns on stderr when two elements start at the same source location. Check their identities before merging them. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
@@ -43,6 +43,7 @@ Each example has a `title` and a `details` object with short labels and concrete
   "flows": [
     {
       "id": "flow-x",
+      "group": "Generate promo",
       "title": "Generate a promo using Flow X",
       "summary": "Use a CMS synopsis to draft and save a promo script.",
       "steps": [
@@ -77,6 +78,7 @@ Each example has a `title` and a `details` object with short labels and concrete
   "elements": [
     {
       "id": "show",
+      "group": "Domain objects",
       "title": "Show",
       "summary": "The CMS show supplies the synopsis for Flow X.",
       "details": {"Lookup": "The CMS receives the selected show's ID from the route."},

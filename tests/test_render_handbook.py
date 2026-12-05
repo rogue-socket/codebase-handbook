@@ -86,9 +86,35 @@ class RenderHandbook(unittest.TestCase):
     def test_group_becomes_sidebar_and_overview_heading(self):
         result, html = self.render(book())
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(html.count("<h3>Entry points</h3>"), 2)
-        for section in html.split('<article id="overview"', 1):
-            self.assertLess(section.index('href="#flow-f2"'), section.index("<h3>Entry points</h3>"))
+        sidebar, overview = html.split('<article id="overview"', 1)
+        self.assertIn('<details class="nav-group" open><summary>Entry points</summary>', sidebar)
+        self.assertLess(sidebar.index('href="#flow-f2"'), sidebar.index("<summary>Entry points</summary>"))
+        self.assertLess(overview.index('href="#flow-f2"'), overview.index("<h3>Entry points</h3>"))
+
+    def test_sidebar_switches_between_flows_and_elements_with_step_links(self):
+        data = book()
+        data["flows"][0]["steps"][1]["uses"] = [{"element": "e1", "detail": "Read it."}]
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sidebar = html.split('</aside>', 1)[0]
+        self.assertIn('data-mode="flow" aria-controls="navigation-flow" aria-pressed="true"', sidebar)
+        self.assertIn('data-mode="element" aria-controls="navigation-element" aria-pressed="false"', sidebar)
+        self.assertIn('data-sidebar-page="flow-f1" hidden><details open><summary>Elements in this flow</summary>', sidebar)
+        self.assertIn('data-sidebar-page="element-e1" hidden><details open><summary>Used in product flows</summary>', sidebar)
+        self.assertIn('href="#flow-f1.b">Flow one · B</a>', sidebar)
+
+    def test_diagram_keeps_sequence_branches_and_cross_flow_handoffs(self):
+        data = book()
+        data["flows"][0]["steps"][0]["next"] = [{"to": "b", "label": "Show found"}]
+        data["flows"][0]["steps"][1]["next"] = [{"to": "a", "label": "Try again"}]
+        data["flows"][0]["steps"][1]["continues"] = [{"flow": "f2", "step": "c", "label": "Callback"}]
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        diagram = html.split('<aside class="flow-diagram">', 1)[1].split('</aside>', 1)[0]
+        self.assertIn('<details open><summary>Flow diagram</summary>', diagram)
+        self.assertIn('class="map-edge">Show found', diagram)
+        self.assertIn('class="branch" href="#flow-f1.a">Try again → A', diagram)
+        self.assertIn('class="branch" href="#flow-f2.c">Callback → Flow two · C', diagram)
 
     def test_multiple_source_revisions(self):
         data = book(coverage={"summary": "c", "revision": {"web": "abc123", "api": "def456"}})

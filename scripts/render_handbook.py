@@ -143,15 +143,17 @@ def render_examples(step, root, destination):
     return f'<h3>Examples</h3>{"".join(cards)}' if cards else ""
 
 
-def render_continues(step, flows):
-    links = []
+def continuations(step, flows):
     for edge in step.get("continues", []):
         flow = flows.get(edge["flow"])
         if flow is None or edge["step"] not in {s["id"] for s in flow["steps"]}:
             raise ValueError(f"continues target {edge['flow']}.{edge['step']} not found (from step {step['id']})")
         text = f'{flow["title"]} · {next(s["title"] for s in flow["steps"] if s["id"] == edge["step"])}'
-        label = escape(edge.get("label", ""))
-        links.append(f'<li>{anchor("#" + step_id(edge["flow"], edge["step"]), text)} <span>{label}</span></li>')
+        yield "#" + step_id(edge["flow"], edge["step"]), text, edge.get("label", "")
+
+
+def render_continues(step, flows):
+    links = [f'<li>{anchor(href, text)} <span>{escape(label)}</span></li>' for href, text, label in continuations(step, flows)]
     return f'<h3>Continues in</h3><ul class="uses">{"".join(links)}</ul>' if links else ""
 
 
@@ -170,7 +172,9 @@ def render_step(flow_id, step, elements, root, destination, flows):
     )
 
 
-def render_map(flow_id, steps):
+def render_map(flow_id, steps, flows):
+    if not steps:
+        return ""
     nodes = []
     ordered = list(steps)
     for position, (key, step) in enumerate(steps.items()):
@@ -181,13 +185,30 @@ def render_map(flow_id, steps):
             target = steps[edge["to"]]
             label = edge.get("label", "")
             if target["id"] == following and not forward:
-                forward = f'<span class="arrow">{escape(label)} <span aria-hidden="true">→</span></span>'
+                forward = f'<div class="map-edge">{escape(label)}</div>'
             else:
                 text = f'{label} → {target["title"]}' if label else f'→ {target["title"]}'
                 branches.append(anchor(f'#{step_id(flow_id, target["id"])}', text, "branch"))
+        for href, title, label in continuations(step, flows):
+            text = f'{label} → {title}' if label else f'→ {title}'
+            branches.append(anchor(href, text, "branch"))
         node = anchor(f"#{step_id(flow_id, key)}", step["title"], "map-node")
-        nodes.append(f'<li><div>{node}{"".join(branches)}</div>{forward}</li>')
-    return f'<nav class="flow-map" aria-label="Flow map"><ol>{"".join(nodes)}</ol></nav>' if nodes else ""
+        nodes.append(f'<li>{node}{"".join(branches)}{forward}</li>')
+    return (
+        '<aside class="flow-diagram"><details open><summary>Flow diagram</summary>'
+        f'<nav class="flow-map" aria-label="Flow diagram"><ol>{"".join(nodes)}</ol></nav>'
+        '</details></aside>'
+    )
+
+
+def render_context(page_id, title, links):
+    if not links:
+        return ""
+    items = "".join(f'<li>{link}</li>' for link in links)
+    return (
+        f'<section data-sidebar-page="{page_id}" hidden><details open>'
+        f'<summary>{title}</summary><ul>{items}</ul></details></section>'
+    )
 
 
 def page(key, heading, content, hidden=True):
@@ -201,42 +222,62 @@ def render_handbook(book, root, destination):
     warn_shared_locations(elements)
     backlinks = defaultdict(list)
     flow_pages = []
+    contexts = []
     for flow_id, flow in flows.items():
         steps = index(flow["steps"], f"flow {flow_id}")
+        related = {}
         for key, step in steps.items():
             for use in step.get("uses", []):
-                backlinks[use["element"]].append((flow, step, key, use["detail"]))
-        content = body(flow, root, destination) + render_map(flow_id, steps)
-        content += "".join(render_step(flow_id, step, elements, root, destination, flows) for step in steps.values())
+                element_key = use["element"]
+                backlinks[element_key].append((flow, step, key, use["detail"]))
+                related.setdefault(element_key, elements[element_key]["title"])
+        diagram = render_map(flow_id, steps, flows)
+        walkthrough = "".join(render_step(flow_id, step, elements, root, destination, flows) for step in steps.values())
+        content = body(flow, root, destination) + f'<div class="flow-layout">{diagram}<div class="flow-steps">{walkthrough}</div></div>'
         flow_pages.append(page(f"flow-{flow_id}", flow["title"], content))
+        links = [anchor(f"#element-{key}", title) for key, title in related.items()]
+        contexts.append(render_context(f"flow-{flow_id}", "Elements in this flow", links))
 
     element_pages = []
     for key, element in elements.items():
         uses = []
+        links = []
         for flow, step, step_key, detail in backlinks[key]:
             link = anchor(f'#{step_id(flow["id"], step_key)}', f'{flow["title"]} · {step["title"]}')
             uses.append(f'<li>{link}<span>{escape(detail)}</span></li>')
+            links.append(link)
         content = body(element, root, destination)
         if uses:
             content += f'<h2>Uses in product flows</h2><ul class="uses">{"".join(uses)}</ul>'
         element_pages.append(page(f"element-{key}", element["title"], content))
+        contexts.append(render_context(f"element-{key}", "Used in product flows", links))
 
     overview = f'<p class="summary">{escape(book["summary"])}</p>'
     navigation = []
+    modes = []
     for label, prefix, entries in (("Product flows", "flow", flows), ("Implementation elements", "element", elements)):
         if not entries:
             continue
-        navigation.append(f"<h2>{label}</h2>")
+        panel = f"navigation-{prefix}"
+        pressed, hidden = ("false", " hidden") if modes else ("true", "")
+        modes.append(f'<button type="button" data-mode="{prefix}" aria-controls="{panel}" aria-pressed="{pressed}">{label}</button>')
+        tree = []
+        open_group = " open"
         overview += f"<h2>{label}</h2>"
         for group, members in grouped(entries).items():
             heading = f"<h3>{escape(group)}</h3>" if group else ""
             links = "".join(f'<li>{anchor(f"#{prefix}-{key}", entry["title"])}</li>' for key, entry in members)
-            navigation.append(f"{heading}<ul>{links}</ul>")
+            listing = f"<ul>{links}</ul>"
+            if group:
+                listing = f'<details class="nav-group"{open_group}><summary>{escape(group)}</summary>{listing}</details>'
+                open_group = ""
+            tree.append(listing)
             cards = ""
             for key, entry in members:
                 link = anchor(f"#{prefix}-{key}", entry["title"])
                 cards += f'<li>{link}<p>{escape(entry["summary"])}</p></li>'
             overview += f'{heading}<ul class="overview-list">{cards}</ul>'
+        navigation.append(f'<div id="{panel}" data-mode-panel{hidden}>{"".join(tree)}</div>')
 
     coverage = book["coverage"]
     status = f'<p class="summary">{escape(coverage["summary"])}</p>'
@@ -248,7 +289,10 @@ def render_handbook(book, root, destination):
     pages = page("overview", book["title"], overview, hidden=False)
     pages += "".join(flow_pages + element_pages) + page("coverage", "Coverage", status)
     template = Template((Path(__file__).resolve().parents[1] / "assets" / "handbook.html").read_text(encoding="utf-8"))
-    return template.substitute(title=escape(book["title"]), navigation="".join(navigation), pages=pages)
+    return template.substitute(
+        title=escape(book["title"]), modes="".join(modes), navigation="".join(navigation),
+        contexts="".join(contexts), pages=pages,
+    )
 
 
 def main():
