@@ -48,7 +48,40 @@ class RenderHandbook(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("class=\"confidence", html)
         self.assertNotIn("Continues in", html)
+        self.assertNotIn("<h3>Examples</h3>", html)
         self.assertIn("<p>Source revision <code>example-commit</code></p>", html)
+
+    def test_step_examples_render_values_and_provenance(self):
+        data = book()
+        data["flows"][0]["steps"][0]["examples"] = [
+            {
+                "title": "Accept a fixture payload",
+                "kind": "fixture",
+                "details": {"Input": {"showId": "show-42"}, "Output": {"status": 202}},
+                "sources": [{"path": "app.py", "line": 2}],
+            },
+            {"title": "Reject <empty>", "details": {"Output": "400"}},
+        ]
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('<h3>Examples</h3><details class="step-example" open>', html)
+        self.assertIn('From a test or fixture', html)
+        self.assertIn('&quot;showId&quot;: &quot;show-42&quot;', html)
+        self.assertIn('&quot;status&quot;: 202', html)
+        self.assertIn('href="../app.py#L2"', html)
+        self.assertIn('<details class="step-example"><summary>Reject &lt;empty&gt;', html)
+        self.assertIn('Illustrative', html)
+
+    def test_step_examples_reject_unsupported_provenance(self):
+        for kind, message in (("fixture", "must cite"), ("live", "Example kind")):
+            with self.subTest(kind=kind):
+                data = book()
+                data["flows"][0]["steps"][0]["examples"] = [
+                    {"title": "Start", "kind": kind, "details": {"Input": "show-42"}},
+                ]
+                result, _ = self.render(data)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
 
     def test_group_becomes_sidebar_and_overview_heading(self):
         result, html = self.render(book())

@@ -103,14 +103,44 @@ def warn_shared_locations(elements):
             seen[where] = key
 
 
+def render_details(details):
+    rows = []
+    for label, value in details.items():
+        if isinstance(value, str):
+            rendered = escape(value)
+        else:
+            rendered = f'<code>{escape(json.dumps(value, ensure_ascii=False, indent=2))}</code>'
+        rows.append(f'<dt>{escape(label)}</dt><dd>{rendered}</dd>')
+    return f'<dl>{"".join(rows)}</dl>' if rows else ""
+
+
 def body(entry, root, destination):
-    details = entry.get("details", {})
-    rendered = "".join(f"<dt>{escape(label)}</dt><dd>{escape(text)}</dd>" for label, text in details.items())
     return (
         f'<p class="summary">{badge(entry)}{escape(entry["summary"])}</p>'
-        + (f"<dl>{rendered}</dl>" if rendered else "")
+        + render_details(entry.get("details", {}))
         + source_links(entry, root, destination)
     )
+
+
+def render_examples(step, root, destination):
+    cards = []
+    for example in step.get("examples", []):
+        kind = example.get("kind", "illustrative")
+        if kind not in ("fixture", "illustrative"):
+            raise ValueError(f"Example kind must be fixture or illustrative in step {step['id']}")
+        if kind == "fixture" and not example.get("sources"):
+            raise ValueError(f"Fixture example must cite a test or fixture in step {step['id']}")
+        details = render_details(example["details"])
+        if not details:
+            raise ValueError(f"Example must have details in step {step['id']}")
+        label = "From a test or fixture" if kind == "fixture" else "Illustrative"
+        open_state = "" if cards else " open"
+        cards.append(
+            f'<details class="step-example"{open_state}><summary>{escape(example["title"])} '
+            f'<span class="example-kind">{label}</span></summary>'
+            f'{details}{source_links(example, root, destination)}</details>'
+        )
+    return f'<h3>Examples</h3>{"".join(cards)}' if cards else ""
 
 
 def render_continues(step, flows):
@@ -135,7 +165,8 @@ def render_step(flow_id, step, elements, root, destination, flows):
     uses = f'<h3>Uses</h3><ul class="uses">{"".join(related)}</ul>' if related else ""
     return (
         f'<section id="{target}" class="step" tabindex="-1">'
-        f'<h2>{escape(step["title"])}</h2>{body(step, root, destination)}{uses}{render_continues(step, flows)}</section>'
+        f'<h2>{escape(step["title"])}</h2>{body(step, root, destination)}'
+        f'{render_examples(step, root, destination)}{uses}{render_continues(step, flows)}</section>'
     )
 
 
