@@ -9,7 +9,7 @@ Generate a handbook that people can browse on their own. Use product actions and
 
 ## Set the scope
 
-Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. Read the [trace example](references/trace-example.md) from this skill's directory for an example of turning code into linked pages.
+Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. Read the [data format and trace example](references/trace-example.md) from this skill's directory before recording findings.
 
 ## Extract in both directions
 
@@ -27,15 +27,20 @@ Include details that apply to the step. Put fine detail in the linked element or
 - **External systems.** Identify who calls whom, the protocol, and the fields sent and received. Follow what is validated, transformed, persisted, forwarded, or discarded. For LLM calls, include the prompt inputs and how the response is parsed and used. For webhooks, trace the work awaited before the actual ACK and any independent continuation. For polling, queues, or streams, show the trigger, cadence or backoff if configured, retry owner, stopping or acknowledgement condition, and how paths converge on shared state.
 - **Logs written in code.** Show the exact level, message or template, and field expressions from the implemented log statement. Place it on the branch and at the point where it runs relative to calls, writes, commits, and responses. Resolve a logging wrapper when its implementation adds fields or changes the message.
 
-## Publish the handbook
+## Generate the HTML handbook
 
-- `README.md` introduces the repo and links to both the product flows and the elements. Use real product names and group related pages when useful.
-- `flows/` contains ordered product walkthroughs, with compact Mermaid diagrams for the main calls, values, and handoffs. Use the steps to explain the conditions and transformations the diagram cannot fit.
-- `elements/` contains contracts and element pages or indexes. Give each use a link to the flow step, or a source location if the use is outside a traced flow.
-- `coverage.md` records the analyzed revision, traced flows and reviewed areas, and what is unresolved or still pending. For a long scan, save completed pages and checkpoint coverage after each coherent batch so the run can resume.
+Record findings in `codebase-handbook/.handbook.json`. Add every in-scope flow and its ordered steps. For each step, record the verified transitions, evidence, and uses of implementation elements. Keep flow summaries short and use step details for the implementation. The renderer derives element backlinks from each step's `uses`. Put contracts and recurring detail on element pages. For a use outside a traced flow, record it on the element with a source location.
 
-Use relative Markdown links between pages and to source lines. Show the repo-relative path and line number in the source label. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values. Mark inferred behavior and unresolved wiring beside the affected step. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the source or supplied evidence supports.
+Keep the revision, reviewed areas, pending work, and unresolved paths in `coverage`. On a long scan, save the data and render after each coherent batch so the handbook can be opened or resumed as work progresses. When starting on a new revision, recheck findings against the changed source before reusing them.
+
+Run the bundled renderer with Python 3.9 or later. Resolve the script path from this skill's directory and run from the analyzed repo's root.
+
+```sh
+python3 '<skill-directory>/scripts/render_handbook.py' codebase-handbook/.handbook.json --repo-root .
+```
+
+The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values. Mark inferred behavior and unresolved wiring beside the affected step. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the source or supplied evidence supports.
 
 ## Check before handing off
 
-Read at least one full flow through its async or storage boundary, then start from a shared element and follow its links into the flows that use it. Check each sampled path against the code, including payload bindings, row identity, ordering around writes and ACKs, and code-authored log statements. Fix broken links and any divergence between the two views. Leave the reader with the handbook entry point and its actual coverage.
+Read at least one full flow through its async or storage boundary, then start from a shared element and follow its links into the flows that use it. Check each sampled path against the code, including payload bindings, row identity, ordering around writes and ACKs, and code-authored log statements. Fix broken links and any divergence between the two views. Hand the user a single link to `codebase-handbook/index.html` and briefly state its coverage.

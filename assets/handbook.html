@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title · Implementation handbook</title>
+  <style>
+    :root { color-scheme: light; --ink: #202a24; --muted: #46534a; --paper: #f8f8f3; --sidebar: #eef0e9; --line: #d4dacf; --accent: #225842; --wash: #e0ece2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+    a { color: var(--accent); text-underline-offset: .18em; }
+    a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .shell { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { background: var(--sidebar); border-right: 1px solid var(--line); padding: 32px 22px; }
+    .sidebar nav { position: sticky; top: 28px; max-height: calc(100dvh - 56px); overflow: auto; }
+    .brand { display: block; color: var(--ink); font: 1.4rem/1.25 Georgia, serif; margin: 0 7px 24px; overflow-wrap: anywhere; text-decoration: none; }
+    .sidebar h2 { margin: 22px 7px 5px; font-size: .78rem; font-weight: 650; color: var(--muted); }
+    .sidebar ul, .overview-list, .uses, .flow-map ol { list-style: none; padding: 0; margin: 0; }
+    .sidebar ul a, .coverage-link { display: block; padding: 6px 8px; text-decoration: none; border-radius: 5px; overflow-wrap: anywhere; }
+    .sidebar a:hover, .sidebar [aria-current] { background: var(--wash); }
+    .coverage-link { margin-top: 24px; }
+    main { min-width: 0; width: min(100%, 1050px); padding: 66px clamp(28px, 6vw, 88px) 72px; }
+    article { overflow-wrap: anywhere; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.15; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.55rem); margin: 0 0 16px; letter-spacing: -.027em; }
+    main h2 { font-size: 1.58rem; margin: 32px 0 12px; }
+    .summary { margin: 0 0 20px; max-width: 69ch; color: var(--muted); white-space: pre-line; }
+    article > .summary { font-size: 1.12rem; }
+    .overview-list li, .uses li { border-top: 1px solid var(--line); padding: 12px 0; }
+    .overview-list li:last-child, .uses li:last-child { border-bottom: 1px solid var(--line); }
+    .overview-list a, .uses a { font-weight: 630; }
+    .overview-list p, .uses span { display: block; margin: 3px 0 0; color: var(--muted); }
+    .flow-map { border-block: 1px solid var(--line); padding: 18px 4px; margin: 28px 0 34px; overflow-x: auto; }
+    .flow-map ol, .flow-map li { display: flex; align-items: flex-start; gap: 12px; }
+    .flow-map ol { width: max-content; }
+    .flow-map li > div { min-width: 130px; max-width: 195px; }
+    .map-node { display: block; padding: 8px 11px; background: var(--wash); border: 1px solid #c7d8ca; border-radius: 5px; font-weight: 620; font-size: .91rem; text-decoration: none; }
+    .map-node:hover, .map-node[aria-current] { border-color: var(--accent); }
+    .arrow { margin-top: 8px; color: var(--muted); font-size: .82rem; }
+    .branch { display: block; font-size: .83rem; margin-top: 6px; }
+    .step { border-top: 1px solid var(--line); padding: 24px 0; scroll-margin-top: 16px; }
+    .step h2 { margin-top: 0; }
+    .step h3 { font-size: .84rem; margin: 20px 0 5px; }
+    dl { display: grid; grid-template-columns: minmax(105px, 150px) minmax(0, 1fr); gap: 7px 18px; margin: 16px 0; }
+    dt { font-weight: 620; }
+    dd { margin: 0; white-space: pre-wrap; }
+    .sources { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; }
+    .source { font: .81rem/1.65 ui-monospace, monospace; }
+    @media (max-width: 700px) {
+      .shell { display: block; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px 20px; }
+      .sidebar nav { position: static; max-height: none; }
+      .brand { margin-bottom: 10px; }
+      .sidebar h2, .coverage-link { margin-top: 10px; }
+      main { padding: 30px 22px 48px; }
+      dl { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+      dd { margin-bottom: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <nav aria-label="Handbook">
+        <a href="#overview" class="brand">$title</a>
+        $navigation
+        <a href="#coverage" class="coverage-link">Coverage</a>
+      </nav>
+    </aside>
+    <main id="handbook">$pages</main>
+  </div>
+  <script>
+    const pages = document.querySelectorAll('[data-page]');
+    const navLinks = document.querySelectorAll('.sidebar a, .map-node');
+
+    function showLocation(moveFocus) {
+      const target = document.getElementById(location.hash.slice(1));
+      const selected = target?.closest('[data-page]') || document.getElementById('overview');
+      for (const page of pages) page.hidden = page !== selected;
+      for (const link of navLinks) {
+        const active = link.getAttribute('href') === '#' + (link.matches('.map-node') ? target?.id : selected.id);
+        if (active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+      if (!moveFocus) return;
+      if (target?.classList.contains('step')) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView();
+      } else {
+        selected.querySelector('h1').focus({ preventScroll: true });
+        if (window.matchMedia('(max-width: 700px)').matches) selected.scrollIntoView();
+        else window.scrollTo(0, 0);
+      }
+    }
+
+    window.addEventListener('hashchange', () => showLocation(true));
+    showLocation(Boolean(location.hash));
+  </script>
+</body>
+</html>

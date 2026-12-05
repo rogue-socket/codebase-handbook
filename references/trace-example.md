@@ -1,56 +1,69 @@
-# From source to handbook pages
+# Handbook data and trace example
 
-This is a synthetic promo app. Apply the method to the target repo's names, file paths, and behavior.
+Record the source facts in `codebase-handbook/.handbook.json`. Use repo terminology and write plain text. The renderer formats and links the resulting HTML.
 
-## Find the evidence
+## Read the implementation
 
-| Source | What it establishes |
+| Evidence in this fictional promo app | Finding |
 |---|---|
-| `ui/GenerateButton.tsx:18` | Flow X sends `POST /promos` with `{ mode: "x", showId: selectedShow.id }`. |
-| `api/promos.ts:32` | On `mode === "x"`, calls `generateFromShow(body.showId)`. |
-| `services/generate.ts:17` | Fetches `cms.getShow(showId)` and passes its `synopsis` to `buildPrompt`. The LLM result is parsed into `script`. |
-| `services/generate.ts:24` | Inserts `promos(show_id, script)` using `showId` and the parsed script. The awaited insert precedes `logger.info({ promoId: promo.id }, "promo generated")`. |
-| `api/list-promos.ts:13` | Filters `promos` by `show_id` and maps each row's `script` to `items[].script`. |
-| `api/shows.ts:41` | Save a show writes `shows.title` for the row matched by `show.id`. |
+| The generate button sends `{ mode: "x", showId: selectedShow.id }` | The selected Show ID becomes the API's `showId`. |
+| On `mode === "x"`, the route calls `generateFromShow(body.showId)` | The request value is bound to the method's `showId`. |
+| `cms.getShow(showId)` supplies `show.synopsis` to `buildPrompt` | The Show contributes a field to the prompt. Record the use on this step to create a backlink on Show. |
+| The route awaits an insert into `promos(show_id, script)` before logging `promo generated` | The write binds the request ID and parsed output to columns. The log fires after the awaited insert with field `promoId: promo.id`. |
+| The list route filters by `show_id` and maps `script` to `items[].script` | The query and response mapper connect a saved value to a later API response. |
 
-Check each binding by opening the caller and the callee. Inspect the insert and the response mapping to link the write and subsequent read. Keep separate IDs or representations separate until the implementation shows how they map. For example, check the meaning of `shows.id` and the CMS lookup key before claiming they're interchangeable.
+Check the caller and callee for each binding. Look at the query and response mapping to connect writes and reads. Keep separate IDs or representations distinct until the implementation shows how they map. If an adapter, worker, or dynamic target is unavailable, mark the missing connection on the affected step and in coverage.
 
-## Write the flow page
+## Record the findings
 
-```markdown
-# Generate promo using Flow X
+The renderer expects this shape. All IDs use lowercase letters, digits, and single hyphens. Flow and element IDs are unique within their lists. Step IDs are unique within a flow. Every `uses.element` resolves to an element ID. Every `next.to` resolves to a step ID in that flow. List steps in reading order and use `next` for the actual handoffs, including guarded branches, loops, and asynchronous paths. Omit a transition if the connection is unresolved.
 
-Takes the selected show's CMS synopsis, uses it in an LLM prompt, and saves the generated script for that show.
+`details` maps short labels to text. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
 
-## Generate click
-
-`selectedShow.id` becomes `showId` in `POST /promos` alongside `mode: "x"`. The API selects Flow X and passes `body.showId` to [generateFromShow](../elements/generate.md#generatefromshow). [Button](../../ui/GenerateButton.tsx#L18) · [Route](../../api/promos.ts#L32)
-
-## Build the prompt
-
-`cms.getShow(showId)` returns the [Show](../elements/show.md) data. Its `synopsis` becomes an argument to `buildPrompt`. The LLM result is parsed into `script`. [Prompt and generation](../../services/generate.ts#L17)
-
-## Save the promo
-
-Create a `promos` row with `show_id = showId` and `script = script`. After the insert resolves, the code logs `info` with message `promo generated` and field `promoId: promo.id`. [Insert and log](../../services/generate.ts#L24)
-
-## Read the promo later
-
-The list endpoint filters by `promos.show_id` and exposes `promos.script` as `items[].script`. [Read API](../../api/list-promos.ts#L13)
+```json
+{
+  "title": "Promo implementation handbook",
+  "summary": "Generate promo scripts from selected CMS shows.",
+  "flows": [
+    {
+      "id": "flow-x",
+      "title": "Generate a promo using Flow X",
+      "summary": "Use a CMS synopsis to draft and save a promo script.",
+      "steps": [
+        {
+          "id": "generate-click",
+          "title": "Generate click",
+          "summary": "Send POST /promos, then call generateFromShow(body.showId).",
+          "details": {"Payload": "mode = x, showId = selectedShow.id"},
+          "sources": [{"path": "ui/GenerateButton.tsx", "line": 18}, {"path": "api/promos.ts", "line": 32}],
+          "uses": [{"element": "show", "detail": "Send the selected show's ID as showId."}],
+          "next": [{"to": "build-prompt", "label": "mode = x"}]
+        },
+        {
+          "id": "build-prompt",
+          "title": "Build the prompt",
+          "summary": "Look up the CMS show by showId and pass its synopsis to buildPrompt.",
+          "sources": [{"path": "services/generate.ts", "line": 17, "end": 20}],
+          "uses": [{"element": "show", "detail": "Read the CMS synopsis for the LLM prompt."}]
+        }
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "show",
+      "title": "Show",
+      "summary": "The CMS show supplies the synopsis for Flow X.",
+      "details": {"Lookup": "The CMS receives the selected show's ID from the route."},
+      "sources": [{"path": "services/generate.ts", "line": 17}]
+    }
+  ],
+  "coverage": {
+    "summary": "Traced the Generate click and prompt wiring in Flow X.",
+    "revision": "example-commit",
+    "reviewed": ["Generate button, promo route, and prompt builder"],
+    "pending": ["Trace the output parser, insert, and later read."],
+    "unresolved": ["CMS transport is defined outside this repo."]
+  }
+}
 ```
-
-## Write the element page
-
-```markdown
-# Show
-
-The selected show provides the ID for generation. Its CMS synopsis supplies the prompt content for Flow X.
-
-| Use | Data involved |
-|---|---|
-| [Flow X · Generate click](../flows/flow-x.md#generate-click) | Passes `selectedShow.id` as the request's `showId`. |
-| [Flow X · Build the prompt](../flows/flow-x.md#build-the-prompt) | Reads the CMS show by `showId` and passes `synopsis` into `buildPrompt`. |
-| [Save a show · Update the show](../flows/save-show.md#update-the-show) | Changes `shows.title` for the row identified by `show.id`. |
-```
-
-In generated pages, use real step anchors such as `## Build the prompt` for incoming links. If a query, client, queue consumer, or dynamic target is unavailable, identify the last verified handoff and the missing connection there. When several paths use the same value, give each path its own source and backlink.

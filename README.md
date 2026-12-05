@@ -38,7 +38,7 @@ Add a scope after the command to start with a particular feature, for example `/
 
 ## Read the handbook
 
-Open `codebase-handbook/README.md` in the analyzed repo to browse the result. The skill writes Markdown pages and Mermaid diagrams using the agent's repo tools.
+Open `codebase-handbook/index.html` in the analyzed repo. Browse by product flow or implementation element, click a flow node to jump to its step, and follow source links back into the repo. The skill uses Python 3.9 or later to generate the HTML. Open the resulting file directly in a browser.
 
 ## What the handbook covers
 

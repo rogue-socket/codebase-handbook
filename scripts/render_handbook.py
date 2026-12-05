@@ -1,0 +1,181 @@
+"""Turn a handbook's evidence and cross-references into one browsable HTML file."""
+
+import argparse
+from collections import defaultdict
+from functools import cache
+from html import escape
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+from string import Template
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
+
+
+def anchor(target, text, css=""):
+    return f'<a class="{css}" href="{escape(target)}">{escape(text)}</a>'
+
+
+def index(items, context):
+    by_id = {}
+    for item in items:
+        key = item["id"]
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) or key in by_id:
+            raise ValueError(f"Invalid or duplicate ID {key!r} in {context}")
+        by_id[key] = item
+    return by_id
+
+
+def step_id(flow, step):
+    return f"flow-{flow}.{step}"
+
+
+@cache
+def line_count(path):
+    with path.open("rb") as source:
+        return sum(1 for _ in source)
+
+
+def source_links(entry, root, destination):
+    links = []
+    for source in entry.get("sources", []):
+        path = PurePosixPath(source["path"])
+        if path.is_absolute() or any(part == ".." for part in path.parts):
+            raise ValueError(f"Use a repo-relative source path: {path}")
+        local = root.joinpath(*path.parts)
+        if not local.is_file() or not local.resolve().is_relative_to(root):
+            raise ValueError(f"Source file is missing or outside the repo: {path}")
+        line, end = source["line"], source.get("end", source["line"])
+        if type(line) is not int or type(end) is not int or not 1 <= line <= end <= line_count(local):
+            raise ValueError(f"Invalid source line range: {path}:{line}–{end}")
+        fragment = f"L{line}" if line == end else f"L{line}-L{end}"
+        label = f"{path}:{line}" if line == end else f"{path}:{line}–{end}"
+        relative = Path(os.path.relpath(local, destination.parent)).as_posix()
+        links.append(anchor(f"{quote(relative)}#{fragment}", label, "source"))
+    return f'<div class="sources">{"".join(links)}</div>' if links else ""
+
+
+def body(entry, root, destination):
+    details = entry.get("details", {})
+    rendered = "".join(f"<dt>{escape(label)}</dt><dd>{escape(text)}</dd>" for label, text in details.items())
+    return (
+        f'<p class="summary">{escape(entry["summary"])}</p>'
+        + (f"<dl>{rendered}</dl>" if rendered else "")
+        + source_links(entry, root, destination)
+    )
+
+
+def render_step(flow_id, step, elements, root, destination):
+    target = step_id(flow_id, step["id"])
+    related = []
+    for use in step.get("uses", []):
+        element = elements[use["element"]]
+        link = anchor(f'#element-{element["id"]}', element["title"])
+        related.append(f'<li>{link} <span>{escape(use["detail"])}</span></li>')
+    uses = f'<h3>Uses</h3><ul class="uses">{"".join(related)}</ul>' if related else ""
+    return (
+        f'<section id="{target}" class="step" tabindex="-1">'
+        f'<h2>{escape(step["title"])}</h2>{body(step, root, destination)}{uses}</section>'
+    )
+
+
+def render_map(flow_id, steps):
+    nodes = []
+    ordered = list(steps)
+    for position, (key, step) in enumerate(steps.items()):
+        following = ordered[position + 1] if position + 1 < len(ordered) else None
+        forward = ""
+        branches = []
+        for edge in step.get("next", []):
+            target = steps[edge["to"]]
+            label = edge.get("label", "")
+            if target["id"] == following and not forward:
+                forward = f'<span class="arrow">{escape(label)} <span aria-hidden="true">→</span></span>'
+            else:
+                text = f'{label} → {target["title"]}' if label else f'→ {target["title"]}'
+                branches.append(anchor(f'#{step_id(flow_id, target["id"])}', text, "branch"))
+        node = anchor(f"#{step_id(flow_id, key)}", step["title"], "map-node")
+        nodes.append(f'<li><div>{node}{"".join(branches)}</div>{forward}</li>')
+    return f'<nav class="flow-map" aria-label="Flow map"><ol>{"".join(nodes)}</ol></nav>' if nodes else ""
+
+
+def page(key, heading, content, hidden=True):
+    state = " hidden" if hidden else ""
+    return f'<article id="{key}" data-page{state}><h1 tabindex="-1">{escape(heading)}</h1>{content}</article>'
+
+
+def render_handbook(book, root, destination):
+    flows = index(book["flows"], "flows")
+    elements = index(book["elements"], "elements")
+    backlinks = defaultdict(list)
+    flow_pages = []
+    for flow_id, flow in flows.items():
+        steps = index(flow["steps"], f"flow {flow_id}")
+        for key, step in steps.items():
+            for use in step.get("uses", []):
+                backlinks[use["element"]].append((flow, step, key, use["detail"]))
+        content = body(flow, root, destination) + render_map(flow_id, steps)
+        content += "".join(render_step(flow_id, step, elements, root, destination) for step in steps.values())
+        flow_pages.append(page(f"flow-{flow_id}", flow["title"], content))
+
+    element_pages = []
+    for key, element in elements.items():
+        uses = []
+        for flow, step, step_key, detail in backlinks[key]:
+            link = anchor(f'#{step_id(flow["id"], step_key)}', f'{flow["title"]} · {step["title"]}')
+            uses.append(f'<li>{link}<span>{escape(detail)}</span></li>')
+        content = body(element, root, destination)
+        if uses:
+            content += f'<h2>Uses in product flows</h2><ul class="uses">{"".join(uses)}</ul>'
+        element_pages.append(page(f"element-{key}", element["title"], content))
+
+    overview = f'<p class="summary">{escape(book["summary"])}</p>'
+    navigation = []
+    for label, prefix, entries in (("Product flows", "flow", flows), ("Implementation elements", "element", elements)):
+        links = "".join(f'<li>{anchor(f"#{prefix}-{key}", entry["title"])}</li>' for key, entry in entries.items())
+        if links:
+            navigation.append(f'<h2>{label}</h2><ul>{links}</ul>')
+            cards = ""
+            for key, entry in entries.items():
+                link = anchor(f"#{prefix}-{key}", entry["title"])
+                cards += f'<li>{link}<p>{escape(entry["summary"])}</p></li>'
+            overview += f'<h2>{label}</h2><ul class="overview-list">{cards}</ul>'
+
+    coverage = book["coverage"]
+    status = f'<p class="summary">{escape(coverage["summary"])}</p>'
+    if coverage.get("revision"):
+        status += f'<p>Source revision <code>{escape(coverage["revision"])}</code></p>'
+    for key, label in (("reviewed", "Reviewed"), ("pending", "Pending"), ("unresolved", "Unresolved")):
+        items = "".join(f"<li>{escape(text)}</li>" for text in coverage.get(key, []))
+        if items:
+            status += f'<h2>{label}</h2><ul class="coverage-list">{items}</ul>'
+    pages = page("overview", book["title"], overview, hidden=False)
+    pages += "".join(flow_pages + element_pages) + page("coverage", "Coverage", status)
+    template = Template((Path(__file__).resolve().parents[1] / "assets" / "handbook.html").read_text(encoding="utf-8"))
+    return template.substitute(title=escape(book["title"]), navigation="".join(navigation), pages=pages)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data", type=Path, help="handbook JSON")
+    parser.add_argument("--repo-root", type=Path, default=Path.cwd())
+    parser.add_argument("--output", type=Path, help="defaults to codebase-handbook/index.html under the repo root")
+    args = parser.parse_args()
+    root = args.repo_root.resolve()
+    destination = (args.output or root / "codebase-handbook" / "index.html").resolve()
+    try:
+        book = json.loads(args.data.read_text(encoding="utf-8"))
+        html = render_handbook(book, root, destination)
+    except (KeyError, TypeError, ValueError, AttributeError, OSError) as error:
+        parser.exit(1, f"Cannot render handbook: {error}\n")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as scratch:
+        temporary = Path(scratch) / destination.name
+        temporary.write_text(html, encoding="utf-8")
+        temporary.replace(destination)
+    print(destination)
+
+
+if __name__ == "__main__":
+    main()
