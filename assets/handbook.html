@@ -15,6 +15,12 @@
     .sidebar nav { position: sticky; top: 28px; max-height: calc(100dvh - 56px); overflow: auto; }
     .brand { display: block; color: var(--ink); font: 1.4rem/1.25 Georgia, serif; margin: 0 7px 24px; overflow-wrap: anywhere; text-decoration: none; }
     .sidebar h2 { margin: 22px 7px 5px; font-size: .78rem; font-weight: 650; color: var(--muted); }
+    .sidebar h3 { margin: 14px 7px 3px; font-size: .72rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    article > h3 { font-size: .84rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 26px 0 6px; }
+    .confidence { display: inline-block; margin-right: 8px; padding: 0 7px; border-radius: 9px; font: 650 .72rem/1.6 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .03em; vertical-align: 2px; }
+    .confidence.verified { background: var(--wash); color: var(--accent); }
+    .confidence.inferred { background: #f3e8c8; color: #6b5200; }
+    .confidence.unknown { background: #eadcdc; color: #7a2e2e; }
     .sidebar ul, .overview-list, .uses, .flow-map ol { list-style: none; padding: 0; margin: 0; }
     .sidebar ul a, .coverage-link { display: block; padding: 6px 8px; text-decoration: none; border-radius: 5px; overflow-wrap: anywhere; }
     .sidebar a:hover, .sidebar [aria-current] { background: var(--wash); }

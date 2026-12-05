@@ -18,7 +18,17 @@ Check the caller and callee for each binding. Look at the query and response map
 
 The renderer expects this shape. All IDs use lowercase letters, digits, and single hyphens. Flow and element IDs are unique within their lists. Step IDs are unique within a flow. Every `uses.element` resolves to an element ID. Every `next.to` resolves to a step ID in that flow. List steps in reading order and use `next` for the actual handoffs, including guarded branches, loops, and asynchronous paths. Omit a transition if the connection is unresolved.
 
-`details` maps short labels to text. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
+`details` maps short labels to text.
+
+Optional fields the renderer understands, none of which existing files need:
+
+| Field | On | Effect |
+|---|---|---|
+| `group` | flow, element | Sidebar and overview sections. Entries without a group are listed first under the section heading. |
+| `confidence` | step, element, flow | Badge. One of `verified`, `inferred`, `unknown`; anything else is rejected. |
+| `continues` | step | `[{"flow": "<flow id>", "step": "<step id>", "label": "<optional>"}]`. A "Continues in" link to a step in another flow, for a handoff across a request, job, or part boundary. A target that does not exist is rejected. |
+
+The renderer also warns on stderr when two elements start at the same source location, which usually means one entity was recorded twice. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
 
 ```json
 {

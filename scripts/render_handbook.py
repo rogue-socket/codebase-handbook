@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import sys
 from string import Template
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
@@ -56,17 +57,64 @@ def source_links(entry, root, destination):
     return f'<div class="sources">{"".join(links)}</div>' if links else ""
 
 
+CONFIDENCE = ("verified", "inferred", "unknown")
+
+
+def badge(entry):
+    level = entry.get("confidence")
+    if level is None:
+        return ""
+    if level not in CONFIDENCE:
+        raise ValueError(f"confidence must be one of {CONFIDENCE}: {level!r} in {entry['id']}")
+    return f'<span class="confidence {level}">{level}</span>'
+
+
+def grouped(entries):
+    """Bucket entries by their optional `group`, keeping first-seen order. Ungrouped entries come under None."""
+    buckets = {}
+    for key, entry in entries.items():
+        buckets.setdefault(entry.get("group"), []).append((key, entry))
+    return buckets
+
+
+def warn_shared_locations(elements):
+    """Warn when different elements cite the same first source location: usually one entity recorded twice."""
+    seen = {}
+    for key, element in elements.items():
+        sources = element.get("sources", [])
+        if not sources:
+            continue
+        where = (sources[0]["path"], sources[0]["line"])
+        if where in seen:
+            print(f"warning: elements {seen[where]!r} and {key!r} both start at {where[0]}:{where[1]}; "
+                  "merge them if they are the same entity", file=sys.stderr)
+        else:
+            seen[where] = key
+
+
 def body(entry, root, destination):
     details = entry.get("details", {})
     rendered = "".join(f"<dt>{escape(label)}</dt><dd>{escape(text)}</dd>" for label, text in details.items())
     return (
-        f'<p class="summary">{escape(entry["summary"])}</p>'
+        f'<p class="summary">{badge(entry)}{escape(entry["summary"])}</p>'
         + (f"<dl>{rendered}</dl>" if rendered else "")
         + source_links(entry, root, destination)
     )
 
 
-def render_step(flow_id, step, elements, root, destination):
+def render_continues(step, flows):
+    links = []
+    for edge in step.get("continues", []):
+        flow = flows.get(edge["flow"])
+        if flow is None or edge["step"] not in {s["id"] for s in flow["steps"]}:
+            raise ValueError(f"continues target {edge['flow']}.{edge['step']} not found (from step {step['id']})")
+        text = f'{flow["title"]} · {next(s["title"] for s in flow["steps"] if s["id"] == edge["step"])}'
+        label = escape(edge.get("label", ""))
+        links.append(f'<li>{anchor("#" + step_id(edge["flow"], edge["step"]), text)} <span>{label}</span></li>')
+    return f'<h3>Continues in</h3><ul class="uses">{"".join(links)}</ul>' if links else ""
+
+
+def render_step(flow_id, step, elements, root, destination, flows):
     target = step_id(flow_id, step["id"])
     related = []
     for use in step.get("uses", []):
@@ -76,7 +124,7 @@ def render_step(flow_id, step, elements, root, destination):
     uses = f'<h3>Uses</h3><ul class="uses">{"".join(related)}</ul>' if related else ""
     return (
         f'<section id="{target}" class="step" tabindex="-1">'
-        f'<h2>{escape(step["title"])}</h2>{body(step, root, destination)}{uses}</section>'
+        f'<h2>{escape(step["title"])}</h2>{body(step, root, destination)}{uses}{render_continues(step, flows)}</section>'
     )
 
 
@@ -108,6 +156,7 @@ def page(key, heading, content, hidden=True):
 def render_handbook(book, root, destination):
     flows = index(book["flows"], "flows")
     elements = index(book["elements"], "elements")
+    warn_shared_locations(elements)
     backlinks = defaultdict(list)
     flow_pages = []
     for flow_id, flow in flows.items():
@@ -116,7 +165,7 @@ def render_handbook(book, root, destination):
             for use in step.get("uses", []):
                 backlinks[use["element"]].append((flow, step, key, use["detail"]))
         content = body(flow, root, destination) + render_map(flow_id, steps)
-        content += "".join(render_step(flow_id, step, elements, root, destination) for step in steps.values())
+        content += "".join(render_step(flow_id, step, elements, root, destination, flows) for step in steps.values())
         flow_pages.append(page(f"flow-{flow_id}", flow["title"], content))
 
     element_pages = []
@@ -133,14 +182,19 @@ def render_handbook(book, root, destination):
     overview = f'<p class="summary">{escape(book["summary"])}</p>'
     navigation = []
     for label, prefix, entries in (("Product flows", "flow", flows), ("Implementation elements", "element", elements)):
-        links = "".join(f'<li>{anchor(f"#{prefix}-{key}", entry["title"])}</li>' for key, entry in entries.items())
-        if links:
-            navigation.append(f'<h2>{label}</h2><ul>{links}</ul>')
+        if not entries:
+            continue
+        navigation.append(f"<h2>{label}</h2>")
+        overview += f"<h2>{label}</h2>"
+        for group, members in grouped(entries).items():
+            heading = f"<h3>{escape(group)}</h3>" if group else ""
+            links = "".join(f'<li>{anchor(f"#{prefix}-{key}", entry["title"])}</li>' for key, entry in members)
+            navigation.append(f"{heading}<ul>{links}</ul>")
             cards = ""
-            for key, entry in entries.items():
+            for key, entry in members:
                 link = anchor(f"#{prefix}-{key}", entry["title"])
                 cards += f'<li>{link}<p>{escape(entry["summary"])}</p></li>'
-            overview += f'<h2>{label}</h2><ul class="overview-list">{cards}</ul>'
+            overview += f'{heading}<ul class="overview-list">{cards}</ul>'
 
     coverage = book["coverage"]
     status = f'<p class="summary">{escape(coverage["summary"])}</p>'
