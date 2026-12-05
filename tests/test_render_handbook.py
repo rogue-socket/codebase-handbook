@@ -41,14 +41,34 @@ class RenderHandbook(unittest.TestCase):
             return result, out.read_text() if out.exists() else ""
 
     def test_existing_format_still_renders(self):
-        result, html = self.render(book())
+        data = book()
+        del data["flows"][0]["group"]
+        data["coverage"]["revision"] = "example-commit"
+        result, html = self.render(data)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("class=\"confidence", html)
         self.assertNotIn("Continues in", html)
+        self.assertIn("<p>Source revision <code>example-commit</code></p>", html)
 
     def test_group_becomes_sidebar_and_overview_heading(self):
-        _, html = self.render(book())
+        result, html = self.render(book())
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(html.count("<h3>Entry points</h3>"), 2)
+        for section in html.split('<article id="overview"', 1):
+            self.assertLess(section.index('href="#flow-f2"'), section.index("<h3>Entry points</h3>"))
+
+    def test_multiple_source_revisions(self):
+        data = book(coverage={"summary": "c", "revision": {"web": "abc123", "api": "def456"}})
+        result, html = self.render(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("<dt>web</dt><dd><code>abc123</code></dd>", html)
+        self.assertIn("<dt>api</dt><dd><code>def456</code></dd>", html)
+
+    def test_invalid_source_revision_map_is_rejected(self):
+        data = book(coverage={"summary": "c", "revision": {"web": ["abc123"]}})
+        result, _ = self.render(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("coverage.revision", result.stderr)
 
     def test_confidence_badge(self):
         data = book()

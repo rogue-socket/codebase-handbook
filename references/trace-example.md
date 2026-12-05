@@ -20,15 +20,18 @@ The renderer expects this shape. All IDs use lowercase letters, digits, and sing
 
 `details` maps short labels to text.
 
-Optional fields the renderer understands, none of which existing files need:
+Optional fields the renderer understands:
 
 | Field | On | Effect |
 |---|---|---|
 | `group` | flow, element | Sidebar and overview sections. Entries without a group are listed first under the section heading. |
 | `confidence` | step, element, flow | Badge. One of `verified`, `inferred`, `unknown`; anything else is rejected. |
-| `continues` | step | `[{"flow": "<flow id>", "step": "<step id>", "label": "<optional>"}]`. A "Continues in" link to a step in another flow, for a handoff across a request, job, or part boundary. A target that does not exist is rejected. |
+| `continues` | step | `[{"flow": "<flow id>", "step": "<step id>", "label": "<optional>"}]`. A "Continues in" link to a step in a distinct flow. A target that does not exist is rejected. |
+| `revision` | coverage | A revision string for one repo, or a map of repo directory names to revision strings, such as `{"web": "abc123", "api": "def456"}`. |
 
-The renderer also warns on stderr when two elements start at the same source location, which usually means one entity was recorded twice. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
+The renderer warns on stderr when two elements start at the same source location. Check their identities before merging them. `sources` entries contain a repo-relative POSIX `path`, a 1-based `line`, and an optional `end`. `details`, `sources`, `uses`, and `next` are optional where shown. Coverage lists are also optional. Replace the example paths and line numbers with locations in the repo you read.
+
+If the UI and handler for Flow X are traced in different fragments, use the same `flow-x` ID and connect the Generate step to the handler with `next` after merging. A shared render callback can have its own flow with a `continues` link from each generation flow that reaches it. If the handler and callback both use the same table, point both steps to the same element, such as `table-media-public-promos`. A `promos` table in a different database can have a separate ID, such as `table-reporting-public-promos`.
 
 ```json
 {

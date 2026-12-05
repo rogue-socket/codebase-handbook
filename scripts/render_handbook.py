@@ -70,11 +70,22 @@ def badge(entry):
 
 
 def grouped(entries):
-    """Bucket entries by their optional `group`, keeping first-seen order. Ungrouped entries come under None."""
-    buckets = {}
+    """Put ungrouped entries first, then groups in first-seen order."""
+    buckets = {None: []}
     for key, entry in entries.items():
-        buckets.setdefault(entry.get("group"), []).append((key, entry))
-    return buckets
+        buckets.setdefault(entry.get("group") or None, []).append((key, entry))
+    return {group: members for group, members in buckets.items() if members}
+
+
+def render_revision(revision):
+    if not revision:
+        return ""
+    if isinstance(revision, str):
+        return f'<p>Source revision <code>{escape(revision)}</code></p>'
+    if not isinstance(revision, dict) or any(not isinstance(value, str) for value in revision.values()):
+        raise ValueError("coverage.revision must be a string or a map of repo names to revision strings")
+    rows = "".join(f'<dt>{escape(repo)}</dt><dd><code>{escape(value)}</code></dd>' for repo, value in revision.items())
+    return f'<h2>Source revisions</h2><dl>{rows}</dl>'
 
 
 def warn_shared_locations(elements):
@@ -198,8 +209,7 @@ def render_handbook(book, root, destination):
 
     coverage = book["coverage"]
     status = f'<p class="summary">{escape(coverage["summary"])}</p>'
-    if coverage.get("revision"):
-        status += f'<p>Source revision <code>{escape(coverage["revision"])}</code></p>'
+    status += render_revision(coverage.get("revision"))
     for key, label in (("reviewed", "Reviewed"), ("pending", "Pending"), ("unresolved", "Unresolved")):
         items = "".join(f"<li>{escape(text)}</li>" for text in coverage.get(key, []))
         if items:

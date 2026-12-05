@@ -9,7 +9,7 @@ Generate a handbook that people can browse on their own. Use product actions and
 
 ## Set the scope
 
-Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. When the scope spans sibling repos (for example a frontend and a backend), run from their common parent with `--repo-root` set to it, prefix every source path with the repo directory (`api/routes.py`, `web/src/form.tsx`), and record one revision per repo in `coverage.revision`. The renderer rejects a source whose real path leaves the root, so do not symlink repos into it. Read the [data format and trace example](references/trace-example.md) from this skill's directory before recording findings.
+Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. For sibling repos, use their common parent as `--repo-root` and keep the analysis scoped to the requested repos. Prefix source paths with the repo directory (`api/routes.py`, `web/src/form.tsx`) and set `coverage.revision` to a map such as `{"web": "abc123", "api": "def456"}`. Use a root that contains the real source paths. Read the [data format and trace example](references/trace-example.md) from this skill's directory before recording findings.
 
 ## Extract in both directions
 
@@ -20,12 +20,12 @@ Use the requested repo and scope. Default to the current repo's first-party appl
 
 ## Split large scopes
 
-When the scope is more than one agent can trace and check, such as several flows spanning thousands of lines, split it by flow group. Each part writes `codebase-handbook/fragments/<area>.json` in the data format, and one merge pass writes `.handbook.json`, because the renderer reads a single file.
+For a large scope, divide the tracing into flow groups or implementation areas. Each part records work in `codebase-handbook/fragments/<area>.json`. The merge pass assembles `.handbook.json` for the renderer.
 
-- **One element per entity.** Parts that run in parallel will otherwise name the same table or endpoint differently and each get a partial page, which breaks the backlinks. Fix the ID scheme before starting, for example `table-<name>`, `api-<method>-<path-slug>`, `ext-<system>`, and prefix everything else with the part's short name. Before creating an element, check whether the ID or the same source location already exists.
-- **Merge by ID.** Union elements with the same ID, concatenating details and sources. Flow IDs must stay unique. The renderer prints a warning when two elements start at the same source location. Treat each warning as a likely duplicate and merge or distinguish the two.
-- **Stop at part boundaries.** Where a flow runs into another part's area, record the call site and the argument bindings on the step, then link it to the other part's step with `continues` (see the data format). If the other part is not written yet, leave the link out and list it in `coverage.pending`.
-- **One renderer run.** Parts do not render. The merging agent renders once and fixes whatever the renderer rejects.
+- **Give shared elements stable IDs.** Agree on IDs for shared elements before tracing. Use the owner and the element's identity, such as `table-<database>-<schema>-<name>` or `api-<service>-<method>-<path-slug>`. For code symbols, use the declaring repo, module, and symbol. Reuse an ID across parts when the code points to the same entity. Keep same-named entities separate when they have different owners.
+- **Merge findings against source.** Combine evidence and related details for each verified shared element. Reconcile disagreements against the source and update every `uses.element` link to the chosen ID. A shared source line is a clue to check, since two elements can legitimately cite the same line.
+- **Reassemble product flows.** Use the same flow ID in fragments of one product action. At a part boundary, capture the call site and argument bindings. Merge the ordered steps under one flow ID and connect them with `next`. Use `continues` for a verified handoff into a distinct flow, such as a callback shared by several generation methods. Record unfinished handoffs in `coverage.pending` and add their links after tracing the target.
+- **Render merged checkpoints.** The agent merging the fragments renders after each coherent batch and checks the backlinks and flow transitions.
 
 ## Explain what happens at each step
 
@@ -48,7 +48,9 @@ Run the bundled renderer with Python 3.9 or later. Resolve the script path from 
 python3 '<skill-directory>/scripts/render_handbook.py' codebase-handbook/.handbook.json --repo-root .
 ```
 
-The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values. Set `confidence` on a step or element to `verified` when the cited lines show it, `inferred` when it follows from the code but is not shown directly, and `unknown` when it depends on something outside the repo or at runtime. Search the repo before listing something as unresolved. A settings value, constraint, or caller may already be defined elsewhere in it. Mark inferred behavior and unresolved wiring beside the affected step. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the source or supplied evidence supports.
+The renderer writes `codebase-handbook/index.html` with navigation, clickable flow steps, element backlinks, and repo-relative source links. The HTML opens directly in a browser. Link evidence for each substantive claim or group of claims. Describe field names and code expressions without exposing secret values.
+
+Use `confidence` when the label applies to the entry's substantive claims. Use `verified` for behavior shown by the evidence, `inferred` for a conclusion drawn from it, and `unknown` for behavior that the available evidence leaves unresolved. For mixed evidence, mark uncertainty beside the affected detail. Search the relevant bindings, configuration, schema, and callers before marking a connection unresolved. Derive guarantees, runtime values, log emissions, transaction boundaries, and field discards only as far as the evidence supports.
 
 ## Check before handing off
 
