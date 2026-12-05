@@ -9,7 +9,7 @@ Generate a handbook that people can browse on their own. Use product actions and
 
 ## Set the scope
 
-Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. Read `references/trace-example.md` for an example of turning code into linked pages.
+Use the requested repo and scope. Default to the current repo's first-party application code and write to `codebase-handbook/` under its root. Reuse an existing handbook when updating or resuming. Keep edits in the handbook. Record the source revision and whether the source includes local changes. Read the [trace example](references/trace-example.md) from this skill's directory for an example of turning code into linked pages.
 
 ## Extract in both directions
 
